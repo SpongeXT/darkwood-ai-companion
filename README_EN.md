@@ -55,7 +55,7 @@ The F10 menu has two levels: the main page is Status + Hotkeys (chat `T`, highli
 - Flare: `throw a flare`, `fire a flare` (`light it up` prefers a torch first). Spawns the game's `Flare` thrown item with the player's throw physics, lights for 80 seconds and alerts nearby enemies.
 - Molotov: `throw a molotov`, `burn it`. Spawns the game's `Molotov` (radius 100, damage 50, fire); refuses if the landing spot is within 130 of you or 120 of him ("太近了，烧着自己人。").
 - Automatic item use: at night / underground without a torch and nobody holding a light, he throws a flare near you if he has one (75 s cooldown); throws a Molotov at a hostile 140–340 away from him and at least 170 from you (50 s cooldown). `don't throw` / `save them` mutes automatic throws for 5 minutes; `you can throw` unmutes.
-- Rename: `call yourself Amu from now on`, `rename to Amu` (default name Steve)
+- Rename: `call yourself Old Li from now on`, `rename to Old Li` (default name Steve)
 - Memory: `remember: …` / `don't forget…` stores a pinned long-term memory
 
 Chat goes through two steps: the intent router model (JSON only, up to 4 actions) decides whether the message is a command and executes it immediately; then the speak model turns the result into one line — success confirms naturally, failure states the reason, queued actions say it's on the way. If the speak model times out or fails, a local line is used. `attack it` is refused when no enemy is near, he is badly hurt / downed, or trust is too low; when downed, stuck or unable to move he says so. Local regex shortcuts are used only when `Brain.UseRegexCommands` is on (offline use, default off).
