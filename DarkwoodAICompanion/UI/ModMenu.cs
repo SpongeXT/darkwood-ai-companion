@@ -85,7 +85,9 @@ namespace DarkwoodAICompanion {
         }
         private static string InputField(string name, string value, params GUILayoutOption[] options) {
             if (!string.IsNullOrEmpty(name)) GUI.SetNextControlName(name);
+            Color oldCursor = ModTheme.HideNativeCaret();
             string v = GUILayout.TextField(value ?? "", ModTheme.Input, options);
+            ModTheme.RestoreNativeCaret(oldCursor);
             Rect r = GUILayoutUtility.GetLastRect();
             bool focused = !string.IsNullOrEmpty(name) ? GUI.GetNameOfFocusedControl() == name : GUIUtility.keyboardControl != 0;
             ModTheme.DrawInput(r, v, focused);

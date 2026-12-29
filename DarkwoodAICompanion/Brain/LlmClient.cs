@@ -170,13 +170,15 @@ namespace DarkwoodAICompanion.Brain {
                 });
             }
         }
-        private RawResponse Post(LlmRequest req, Options opt, string model, int timeoutMs, CancellationToken token) {
+        private static readonly System.Collections.Generic.HashSet<string> _reasoningModels = new System.Collections.Generic.HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        private RawResponse Post(LlmRequest req, Options opt, string model, int timeoutMs, CancellationToken token, int? maxTokensOverride = null) {
             HttpWebRequest request = null;
             try {
                 Uri uri;
                 if (!Uri.TryCreate(opt.Url, UriKind.Absolute, out uri) || (uri.Scheme != "http" && uri.Scheme != "https"))
                     return new RawResponse { Ok = false, Error = "bad base url: " + opt.Url, Code = -1, Retryable = false };
-                int maxTokens = req.MaxTokens.HasValue ? Mathf.Clamp(req.MaxTokens.Value, 16, 2048) : opt.MaxTokens;
+                int maxTokens = maxTokensOverride ?? (req.MaxTokens.HasValue ? Mathf.Clamp(req.MaxTokens.Value, 16, 2048) : opt.MaxTokens);
+                if (maxTokensOverride == null && model != null && _reasoningModels.Contains(model)) maxTokens = Math.Max(maxTokens, 1024);
                 float temp = req.Temperature.HasValue ? Mathf.Clamp(req.Temperature.Value, 0f, 1.5f) : opt.Temperature;
                 string reasoning = (ModConfig.Reasoning != null ? (ModConfig.Reasoning.Value ?? "auto") : "auto").Trim().ToLowerInvariant();
                 bool gptOss = model != null && model.IndexOf("gpt-oss", StringComparison.OrdinalIgnoreCase) >= 0;
@@ -224,7 +226,14 @@ namespace DarkwoodAICompanion.Brain {
                         string text = reader.ReadToEnd();
                         int code = (int)resp.StatusCode;
                         string content = ExtractContent(text);
-                        if (content == null) return new RawResponse { Ok = false, Error = "bad response: " + Truncate(text, 240), Code = code, Retryable = true };
+                        if (content == null) {
+                            if (maxTokensOverride == null && IsReasoningOverflow(text)) {
+                                if (model != null) _reasoningModels.Add(model);
+                                int bumped = Math.Max(maxTokens, 1024);
+                                if (bumped > maxTokens) return Post(req, opt, model, timeoutMs, token, bumped);
+                            }
+                            return new RawResponse { Ok = false, Error = "bad response: " + Truncate(text, 240), Code = code, Retryable = true };
+                        }
                         return new RawResponse { Ok = true, Content = content, Code = code };
                     }
                 }
@@ -325,6 +334,20 @@ namespace DarkwoodAICompanion.Brain {
                 return false;
             }
             return false;
+        }
+        internal static bool IsReasoningOverflow(string text) {
+            try {
+                var jo = JObject.Parse(text);
+                var choices = jo["choices"] as JArray;
+                if (choices == null || choices.Count == 0) return false;
+                var ch = choices[0];
+                var msg = ch["message"];
+                if (msg == null) return false;
+                string reasoning = (string)msg["reasoning_content"] ?? (string)msg["reasoning"];
+                if (!string.IsNullOrEmpty(reasoning)) return true;
+                string finish = (string)ch["finish_reason"];
+                return string.Equals(finish, "length", StringComparison.OrdinalIgnoreCase);
+} catch { return false; }
         }
         private static string ExtractContent(string text) {
             try {

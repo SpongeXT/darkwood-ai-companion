@@ -385,6 +385,14 @@ namespace DarkwoodAICompanion {
             while (s.Length > 1 && NativeText.MeasureWidth(s + "…", scale, NativeText.UiFont) > maxWidth) s = s.Substring(0, s.Length - 1);
             return s + "…";
         }
+        public static Color HideNativeCaret() {
+            Color old = Color.white;
+            try { old = GUI.skin.settings.cursorColor; GUI.skin.settings.cursorColor = new Color(0f, 0f, 0f, 0f); } catch { }
+            return old;
+        }
+        public static void RestoreNativeCaret(Color old) {
+            try { GUI.skin.settings.cursorColor = old; } catch { }
+        }
         public static void DrawInput(Rect r, string text, bool focused) {
             if (!_native) return;
             var look = Look(Input);

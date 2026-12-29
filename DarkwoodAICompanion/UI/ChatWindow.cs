@@ -176,7 +176,9 @@ namespace DarkwoodAICompanion {
             Rect sendRect = new Rect(fieldRect.xMax + gap, inputY, sendW, 34f);
             _fieldRect = fieldRect;
             GUI.SetNextControlName("chatInput");
+            Color oldCursor = ModTheme.HideNativeCaret();
             _input = GUI.TextField(fieldRect, _input, ModTheme.Input);
+            ModTheme.RestoreNativeCaret(oldCursor);
             InputFocused = GUI.GetNameOfFocusedControl() == "chatInput";
             ModTheme.DrawInput(fieldRect, _input, InputFocused);
             if (string.IsNullOrEmpty(_input) && !InputFocused)
