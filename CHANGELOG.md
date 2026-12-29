@@ -94,6 +94,7 @@ First public release.
 - TTS error log spam (errors are logged once per change; Zhipu TTS is disabled for the session after a quota failure).
 - F10 menu taller than the screen (now scrolls; window widened to 640 px).
 - Holding the voice key (`V`) did nothing unless "Push to talk" was on, and turning "Voice chat (mic always listening)" off disabled push-to-talk as well. Holding the voice key now works whenever either toggle is on (in always-listening mode it records while held), "Push to talk" alone enables voice input without keeping the microphone always on, and pressing `V` with both toggles off shows a toast pointing to F10 → Voice. Typing in the chat box no longer triggers push-to-talk.
+- Opening the chat box with `T` paused voice input (the focused chat input was treated as a blocking UI). The chat box no longer pauses listening: always-on voice keeps hearing you while the chat log is open, and in push-to-talk mode `T` opens the chat box without stealing focus so holding `V` talks right away (click the input to type; clicking the chat log unfocuses it again).
 - English UI showed `armor=无` and `weapon=空手` — the unarmed / none labels are now localized (`Unarmed` / `None`).
 
 ### Compatibility

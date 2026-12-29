@@ -46,13 +46,14 @@ namespace DarkwoodAICompanion {
             _input = "";
             AddLine("你: " + text);
             if (Brain.CompanionBrain.Instance != null) Brain.CompanionBrain.Instance.OnPlayerMessage(text);
-            _focusRequested = true;
+            if (VoiceChat.PushToTalkMode) _releaseFocus = true;
+            else _focusRequested = true;
         }
         public static void Toggle() {
             Visible = !Visible;
             if (Visible) {
                 _openedAt = Time.unscaledTime;
-                _focusRequested = true;
+                _focusRequested = !VoiceChat.PushToTalkMode;
                 _stickBottom = true;
                 _scroll.y = float.MaxValue;
 } else {
@@ -64,7 +65,7 @@ namespace DarkwoodAICompanion {
             if (!Visible) Toggle();
             else {
                 _openedAt = Time.unscaledTime;
-                _focusRequested = true;
+                _focusRequested = !VoiceChat.PushToTalkMode;
                 _stickBottom = true;
                 _scroll.y = float.MaxValue;
             }
@@ -207,11 +208,16 @@ namespace DarkwoodAICompanion {
                 GUI.FocusControl("chatInput");
                 _focusRequested = false;
             }
+            if (_releaseFocus && e != null && e.type == EventType.Repaint) {
+                GUI.FocusControl(null);
+                _releaseFocus = false;
+            }
             if (send) SendCurrent();
             if (e != null && e.type == EventType.MouseDown) {
                 Vector2 mp = new Vector2(e.mousePosition.x, e.mousePosition.y);
                 if (_fieldRect.Contains(mp)) {
                     _focusRequested = true;
+} else if (logRect.Contains(mp)) { _releaseFocus = true;
 } else if (!new Rect(0f, 0f, _window.width, _window.height).Contains(mp)) { Close(); }
             }
             GUILayout.EndVertical();

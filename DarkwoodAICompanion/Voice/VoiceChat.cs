@@ -72,6 +72,7 @@ namespace DarkwoodAICompanion {
         public static void TestSpeak() { _pendingTts = "能听见吗？我是你的同伴。"; }
         public static bool ListeningActive(bool voiceEnabled, bool pushToTalk) { return voiceEnabled || pushToTalk; }
         public static bool VadActive(bool voiceEnabled, bool pushToTalk) { return voiceEnabled && !pushToTalk; }
+        public static bool PushToTalkMode { get { return ModConfig.VoicePushToTalk != null && ModConfig.VoicePushToTalk.Value; } }
         public static string ListeningStatus(bool pttMode, bool pttDown, bool inSpeech) {
             if (pttDown) return "listening (hold)";
             if (inSpeech) return "hearing…";
@@ -86,7 +87,7 @@ namespace DarkwoodAICompanion {
                 try { act(); } catch (Exception e) { LastError = e.Message; }
             }
             bool voiceOn = ModConfig.VoiceEnabled != null && ModConfig.VoiceEnabled.Value;
-            bool pttOn = ModConfig.VoicePushToTalk != null && ModConfig.VoicePushToTalk.Value;
+            bool pttOn = PushToTalkMode;
             bool listening = ListeningActive(voiceOn, pttOn);
             bool ttsOn = ModConfig.VoiceTts != null && ModConfig.VoiceTts.Value;
             float now = Time.unscaledTime;
@@ -126,10 +127,11 @@ namespace DarkwoodAICompanion {
             }
         }
         private static void UpdateListening(float now) {
-            bool pttMode = ModConfig.VoicePushToTalk != null && ModConfig.VoicePushToTalk.Value;
+            bool pttMode = PushToTalkMode;
             KeyCode pttKey = VoiceKeyCode();
-            bool pttDown = Input.GetKey(pttKey);
-            bool uiBlocked = (ModMenu.Visible && ModMenu.NameFocused) || (ChatWindow.Visible && ChatWindow.InputFocused);
+            bool typing = (ChatWindow.Visible && ChatWindow.InputFocused) || (ModMenu.Visible && ModMenu.NameFocused) || ModMenu.CapturingKey;
+            bool pttDown = !typing && Input.GetKey(pttKey);
+            bool uiBlocked = ModMenu.Visible && ModMenu.NameFocused;
             bool ttsBusy = _ttsBusy || Speaking || _pendingTts != null;
             if (!_micStarted) {
                 if (now < _nextMicRetry) { Status = "no mic"; return; }
