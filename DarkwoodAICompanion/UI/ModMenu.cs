@@ -85,7 +85,7 @@ namespace DarkwoodAICompanion {
         }
         private static string InputField(string name, string value, params GUILayoutOption[] options) {
             if (!string.IsNullOrEmpty(name)) GUI.SetNextControlName(name);
-            Color oldCursor = ModTheme.HideNativeCaret();
+            var oldCursor = ModTheme.HideNativeCaret();
             string v = GUILayout.TextField(value ?? "", ModTheme.Input, options);
             ModTheme.RestoreNativeCaret(oldCursor);
             Rect r = GUILayoutUtility.GetLastRect();

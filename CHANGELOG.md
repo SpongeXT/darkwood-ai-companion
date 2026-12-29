@@ -98,6 +98,8 @@ First public release.
 - English UI showed `armor=无` and `weapon=空手` — the unarmed / none labels are now localized (`Unarmed` / `None`).
 - Reasoning models (e.g. `global:hy4.1-flash`) returned an empty `content` with `finish_reason: "length"` because the reasoning used up the short `max_tokens` of the speak / ambient / router requests (100 / 128), which the mod reported as `bad response`. The client now detects a reasoning overflow (empty content with `reasoning_content` or `finish_reason: "length"`), retries the same model with `max_tokens` bumped to 1024, and remembers that model so later requests use the larger budget directly.
 - Text fields showed two carets: the native IMGUI caret was drawn below the field (the custom font metrics shift the native text layout) while the mod draws its own caret. The native caret is now hidden (`GUI.skin.settings.cursorColor` transparent) around the mod's text fields, leaving only the custom caret inside the field.
+- Text field caret and selection: the caret and selection highlight are now drawn from the real `TextEditor` state (`cursorIndex` / `selectIndex`), so arrow keys, Home/End and select-all show the caret at the right position and highlight the selected text (the native caret and selection are hidden around the mod's fields).
+- Transient network failures (TLS reset / connection closed) now retry up to 8 times with a short backoff (150 ms × attempt) instead of 2 attempts; HTTP errors still stop after 3 attempts.
 
 ### Compatibility
 

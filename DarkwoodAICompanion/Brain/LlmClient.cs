@@ -122,7 +122,8 @@ namespace DarkwoodAICompanion.Brain {
             string lastModel = opt.Chain[0];
             try {
                 bool ambient = opt.BudgetMs <= 12000;
-                for (int attempt = 0; attempt < 2; attempt++) {
+                int maxAttempts = 8;
+                for (int attempt = 0; attempt < maxAttempts; attempt++) {
                     for (int i = 0; i < opt.Chain.Length; i++) {
                         if (token.IsCancellationRequested) return;
                         int remaining = opt.BudgetMs - (int)sw.ElapsedMilliseconds;
@@ -154,8 +155,9 @@ namespace DarkwoodAICompanion.Brain {
                             return;
                         }
                     }
-                    if (attempt < 1) {
-                        int waitMs = 1500 * (attempt + 1);
+                    if (attempt < maxAttempts - 1) {
+                        if (lastCode != 0 && attempt >= 2) break;
+                        int waitMs = lastCode == 0 ? 150 * (attempt + 1) : 1500 * (attempt + 1);
                         int left = opt.BudgetMs - (int)sw.ElapsedMilliseconds;
                         if (left <= waitMs + 500) break;
                         if (token.WaitHandle.WaitOne(waitMs)) return;

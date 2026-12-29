@@ -385,13 +385,19 @@ namespace DarkwoodAICompanion {
             while (s.Length > 1 && NativeText.MeasureWidth(s + "…", scale, NativeText.UiFont) > maxWidth) s = s.Substring(0, s.Length - 1);
             return s + "…";
         }
-        public static Color HideNativeCaret() {
-            Color old = Color.white;
-            try { old = GUI.skin.settings.cursorColor; GUI.skin.settings.cursorColor = new Color(0f, 0f, 0f, 0f); } catch { }
+        public struct NativeTextSettings { public Color cursor; public Color selection; }
+        public static NativeTextSettings HideNativeCaret() {
+            var old = new NativeTextSettings();
+            try {
+                old.cursor = GUI.skin.settings.cursorColor;
+                old.selection = GUI.skin.settings.selectionColor;
+                GUI.skin.settings.cursorColor = new Color(0f, 0f, 0f, 0f);
+                GUI.skin.settings.selectionColor = new Color(0f, 0f, 0f, 0f);
+            } catch { }
             return old;
         }
-        public static void RestoreNativeCaret(Color old) {
-            try { GUI.skin.settings.cursorColor = old; } catch { }
+        public static void RestoreNativeCaret(NativeTextSettings old) {
+            try { GUI.skin.settings.cursorColor = old.cursor; GUI.skin.settings.selectionColor = old.selection; } catch { }
         }
         public static void DrawInput(Rect r, string text, bool focused) {
             if (!_native) return;
@@ -402,11 +408,31 @@ namespace DarkwoodAICompanion {
             }
             float padX = 10f;
             float maxW = Mathf.Max(0f, r.width - padX * 2f);
-            string shown = FitText(text ?? "", maxW, Input);
+            string full = text ?? "";
+            string shown = FitText(full, maxW, Input);
             Rect tr = new Rect(r.x + padX, r.y, maxW, r.height);
+            float scale = NativeScale(Input);
+            int cursor = shown.Length, select = shown.Length;
+            if (focused && shown.Length == full.Length) {
+                try {
+                    var ed = GUIUtility.QueryStateObject(typeof(TextEditor), GUIUtility.keyboardControl) as TextEditor;
+                    if (ed != null) {
+                        cursor = Mathf.Clamp(ed.cursorIndex, 0, full.Length);
+                        select = Mathf.Clamp(ed.selectIndex, 0, full.Length);
+                    }
+                } catch { }
+            }
+            if (focused && select != cursor) {
+                int a = Mathf.Min(cursor, select), b = Mathf.Max(cursor, select);
+                float x0 = r.x + padX + NativeText.MeasureWidth(full.Substring(0, a), scale, NativeText.UiFont);
+                float x1 = r.x + padX + NativeText.MeasureWidth(full.Substring(0, b), scale, NativeText.UiFont);
+                float sx0 = Mathf.Clamp(x0, r.x + padX, r.xMax - padX);
+                float sx1 = Mathf.Clamp(x1, r.x + padX, r.xMax - padX);
+                if (sx1 > sx0) DrawRect(new Rect(sx0, r.y + 5f, sx1 - sx0, Mathf.Max(8f, r.height - 10f)), new Color(0.584f, 0.129f, 0.129f, 0.55f));
+            }
             NativeText.Label(tr, shown, Input, false, 0f, TextColor(Input));
             if (focused && Mathf.Repeat(Time.unscaledTime, 1f) < 0.55f) {
-                float tw = NativeText.MeasureWidth(shown, NativeScale(Input), NativeText.UiFont);
+                float tw = NativeText.MeasureWidth(shown.Substring(0, Mathf.Clamp(cursor, 0, shown.Length)), scale, NativeText.UiFont);
                 float cx = Mathf.Min(r.x + padX + tw + 1f, r.xMax - padX - 1f);
                 DrawRect(new Rect(cx, r.y + 7f, 1f, Mathf.Max(8f, r.height - 14f)), Bone);
             }
