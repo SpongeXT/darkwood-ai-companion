@@ -9,6 +9,7 @@ First public release.
 
 ### Added
 
+- **Bundled BepInEx 5.4.23.6 (win x64)**: the release archive now includes the unmodified BepInEx 5.4.23.6 release (MIT, https://github.com/BepInEx/BepInEx, see `THIRD_PARTY_NOTICES.md`), so extracting the zip into the Darkwood folder is enough — no separate BepInEx download. Existing BepInEx 5 installs are overwritten with the same version; `BepInEx/config/` is untouched.
 - **AI companion** driven by any OpenAI-compatible chat API (default: Zhipu BigModel free models `glm-4-flash-250414` → `glm-4.7-flash` → `glm-z1-flash`), with local fallback lines when the API is slow or unavailable.
 - **Two-step chat pipeline (plan → execute → speak)**: every chat message first goes to a JSON intent router (`PromptBuilder.BuildRouterSystemPrompt` + `BuildPlanUserPrompt`, up to 4 actions in execution order, `ResponseParser.ParseRouterActions`). Commands execute immediately when the router answers; blocking actions (door, drag) queue the actions that wait on them and run them as each callback lands. The result — success, exact failure reason, or "not done yet, next: …" for queued steps — is then handed to a separate speak model that turns it into one natural line; if the speak call fails or is rejected, the mod falls back to the matching local line or failure text. The router sees the current world state (place, doing, status, focus, locks, nearby, light in hand, last light, bag, enemies, trust) and refuses physical actions while downed, reviving or in a bear trap.
 - **Single source of truth for prompts and intents**: `PromptCatalog` holds all four system prompts (legacy JSON, speak, ambient, router) plus context labels, health/place/doing/enemy/event/guidance lines, trust-stage lines, refusal lines and failure lines in Chinese and English; `PromptContext` renders the shared context block once for every prompt; `IntentCatalog` describes all 34 intents (description, blocking/waiting flags, queued text, success/failure facts, local done lines, hints, aliases). The companion's name in the prompts follows `Companion.Name` (rename in chat or F10 updates the identity answers too).
@@ -103,5 +104,5 @@ First public release.
 
 ### Compatibility
 
-- Darkwood 1.4.2 (Steam, Unity 2021.3.30f1), BepInEx 5.4.23 x64.
+- Darkwood 1.4.2 (Steam, Unity 2021.3.30f1), BepInEx 5.4.23.6 x64 (bundled in the release archive).
 - Single-player only; does not modify game files.

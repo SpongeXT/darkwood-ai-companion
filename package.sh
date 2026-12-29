@@ -7,18 +7,29 @@ NAME="DarkwoodAICompanion-$VERSION"
 DIST="$ROOT/dist"
 STAGE="$DIST/$NAME"
 DLL="$ROOT/DarkwoodAICompanion/bin/DarkwoodAICompanion.dll"
+BEPINEX_VERSION="5.4.23.6"
+BEPINEX_ZIP="$ROOT/tools/BepInEx_win_x64_$BEPINEX_VERSION.zip"
+BEPINEX_URL="https://github.com/BepInEx/BepInEx/releases/download/v$BEPINEX_VERSION/BepInEx_win_x64_$BEPINEX_VERSION.zip"
 
 if [ ! -f "$DLL" ]; then
   echo "Missing $DLL - run build.sh first" >&2
   exit 1
 fi
 
+if [ ! -f "$BEPINEX_ZIP" ]; then
+  mkdir -p "$ROOT/tools"
+  echo "Downloading BepInEx $BEPINEX_VERSION..."
+  curl -fsSL -o "$BEPINEX_ZIP" "$BEPINEX_URL"
+fi
+
 rm -rf "$STAGE"
 mkdir -p "$STAGE/BepInEx/plugins/DarkwoodAICompanion"
+unzip -q -o "$BEPINEX_ZIP" -d "$STAGE"
 cp "$DLL" "$STAGE/BepInEx/plugins/DarkwoodAICompanion/DarkwoodAICompanion.dll"
 cp "$ROOT/README.md" "$STAGE/README.md"
 cp "$ROOT/CHANGELOG.md" "$STAGE/CHANGELOG.md"
 cp "$ROOT/LICENSE" "$STAGE/LICENSE"
+cp "$ROOT/THIRD_PARTY_NOTICES.md" "$STAGE/THIRD_PARTY_NOTICES.md"
 mkdir -p "$STAGE/docs"
 cp "$ROOT/docs/PERSONA_AND_BEHAVIOR.md" "$STAGE/docs/PERSONA_AND_BEHAVIOR.md"
 

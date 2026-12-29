@@ -9,12 +9,11 @@
 
 ## 安装
 
-1. 游戏目录装好 BepInEx 5（x64）。
-2. 把压缩包里的 `BepInEx/plugins/DarkwoodAICompanion/DarkwoodAICompanion.dll` 解压到游戏根目录（即 `Darkwood/BepInEx/plugins/DarkwoodAICompanion/`）。
-3. 启动一次游戏，退出后编辑 `Darkwood/BepInEx/config/com.darkwood.aicompanion.cfg`：
+1. 把压缩包解压到游戏根目录（`Darkwood/`，和 `Darkwood.exe` 同级）。压缩包已内置 BepInEx 5.4.23.6（x64，MIT 许可，见 `THIRD_PARTY_NOTICES.md`），会一并释放 `winhttp.dll`、`doorstop_config.ini`、`BepInEx/core/` 和 `BepInEx/plugins/DarkwoodAICompanion/DarkwoodAICompanion.dll`；已经装过 BepInEx 5 的直接覆盖即可（不会动 `BepInEx/config/` 里的配置）。
+2. 启动一次游戏，退出后编辑 `Darkwood/BepInEx/config/com.darkwood.aicompanion.cfg`：
    - `[Api] ApiKey` 填你的智谱 API Key（或设置环境变量 `DARKWOOD_AI_API_KEY`，环境变量优先，推荐）。
    - 其余默认即可（`BaseUrl` 默认 `https://open.bigmodel.cn/api/paas/v4`）。
-4. 再进游戏读档，同伴会在你身边自动出现。
+3. 再进游戏读档，同伴会在你身边自动出现。
 
 > 语音识别/朗读复用当前渠道的地址和 Key（`/audio/transcriptions` 与 `/audio/speech`）。智谱渠道用 `glm-asr-2512`；Groq 渠道用 `whisper-large-v3-turbo`（Groq 不认 `stream` 参数，mod 只在智谱地址时才发；同时会带上 `language`（中文 / 英文，按语音语言设置，默认跟随游戏语言）、简体中文 `prompt` 和 `temperature=0`，避免把中文听成韩语）。网络抖动（如代理导致的 `SecureChannelFailure`）会自动重试最多 3 次。如果 Key 没有 TTS 额度，朗读会自动改用 Windows 自带语音，不影响使用。
 
@@ -172,7 +171,7 @@ F10 菜单分两级：主页面是「状态」+「自定义按键」（聊天键
 
 - 对话内容、语音识别音频会发送到你在配置里填写的 API 服务（默认智谱 BigModel）用于生成回复/转写；不发送其他数据，不收集遥测。
 - 语音朗读在智谱 TTS 不可用时使用 Windows 本机 SAPI 语音（离线）。
-- 本项目使用 AI 辅助开发（代码与文案），发布时按 Nexus Mods 要求标注 AI 生成内容。
+- 本项目的代码与界面由 AI 编程助手（Capy）生成，游戏内对话和指令判断由大模型在运行时生成；按 Nexus Mods 生成式 AI 政策标注为 AI-Generated Content。
 
 ## 开发
 
@@ -187,8 +186,8 @@ bash package.sh                            # 打包 dist/DarkwoodAICompanion-1.0
 
 聊天指令管线：`CompanionBrain` 先用 `PromptBuilder.BuildRouterSystemPrompt` + `BuildPlanUserPrompt` 调「意图路由」模型（`ResponseParser.ParseRouterActions`，最多 4 个动作），按 `IntentCatalog` 的阻塞/等待规则执行（拖家具、开关门这类阻塞动作后面的动作会排队，等回调再执行）；再用 `BuildSpeakSystemPrompt` + `BuildSpeakUserPrompt` 把执行结果（成功 / 失败原因 / 还没做）交给「说话」模型生成台词，失败时用 `IntentCatalog.LocalDone` 或失败文案兜底。环境事件（天黑、下雨、换地方等）走 `BuildAmbientSystemPrompt` + `BuildAmbientUserPrompt`，先本地秒说一句，模型回复不重复时再补一句。
 
-离线回归测试（开发用，不在发布包内）：699 项全过，覆盖解析、提示词（4 套 system prompt、上下文渲染、意图目录、路由解析、对话历史）、关键词意图、OOC 护栏、信任档位、拒绝逻辑、情绪衰减、背包序列化/指令、拖拽指令、开关门指令、火把/信号棒/燃烧瓶指令、热键/语音配置、高亮/标记、认知注入。
+离线回归测试（开发用，不在发布包内）：712 项全过，覆盖解析、提示词（4 套 system prompt、上下文渲染、意图目录、路由解析、对话历史）、关键词意图、OOC 护栏、信任档位、拒绝逻辑、情绪衰减、背包序列化/指令、拖拽指令、开关门指令、火把/信号棒/燃烧瓶指令、热键/语音配置、高亮/标记、认知注入。
 
 ## 许可
 
-MIT License（见 `LICENSE`）。
+MIT License（见 `LICENSE`）。发布包内置的 BepInEx 5.4.23.6 为 MIT 许可（见 `THIRD_PARTY_NOTICES.md`）。
