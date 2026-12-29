@@ -1,0 +1,11 @@
+DarkwoodAICompanion/bin/
+DarkwoodAICompanion/obj/
+dist/
+HANDOVER.md
+PLAN.md
+tools/
+.capy-managed.json
+screenshot-*.png
+*.user
+*.suo
+.vs/
