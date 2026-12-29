@@ -70,20 +70,37 @@ namespace DarkwoodAICompanion {
             _pendingTts = t;
         }
         public static void TestSpeak() { _pendingTts = "能听见吗？我是你的同伴。"; }
+        public static bool ListeningActive(bool voiceEnabled, bool pushToTalk) { return voiceEnabled || pushToTalk; }
+        public static bool VadActive(bool voiceEnabled, bool pushToTalk) { return voiceEnabled && !pushToTalk; }
+        public static string ListeningStatus(bool pttMode, bool pttDown, bool inSpeech) {
+            if (pttDown) return "listening (hold)";
+            if (inSpeech) return "hearing…";
+            if (pttMode) return "push-to-talk";
+            return "listening";
+        }
+        private static KeyCode VoiceKeyCode() {
+            return ModConfig.ParseKey(ModConfig.VoiceKey != null ? ModConfig.VoiceKey.Value : "V", KeyCode.V);
+        }
         public static void Update() {
             while (_main.TryDequeue(out var act)) {
                 try { act(); } catch (Exception e) { LastError = e.Message; }
             }
-            bool enabled = ModConfig.VoiceEnabled != null && ModConfig.VoiceEnabled.Value;
+            bool voiceOn = ModConfig.VoiceEnabled != null && ModConfig.VoiceEnabled.Value;
+            bool pttOn = ModConfig.VoicePushToTalk != null && ModConfig.VoicePushToTalk.Value;
+            bool listening = ListeningActive(voiceOn, pttOn);
             bool ttsOn = ModConfig.VoiceTts != null && ModConfig.VoiceTts.Value;
-            if (!enabled && !ttsOn && _pendingTts == null) {
+            float now = Time.unscaledTime;
+            bool inGame = !Core.mainMenu && !Core.loadingGame && !Core.Paused && Player.Instance != null && Player.Instance.alive && !Player.Instance.dying;
+            bool typing = (ChatWindow.Visible && ChatWindow.InputFocused) || (ModMenu.Visible && ModMenu.NameFocused) || ModMenu.CapturingKey;
+            if (!listening && inGame && !typing && Input.GetKeyDown(VoiceKeyCode())) {
+                ModMenu.Toast(Loc.T("语音已关闭：F10 → 语音，打开「按住说话」或「语音聊天」", "Voice is off: F10 → Voice, turn on \"Push to talk\" or \"Voice chat\""));
+            }
+            if (!listening && !ttsOn && _pendingTts == null) {
                 if (_micStarted) StopListening();
                 Status = "off";
                 return;
             }
-            float now = Time.unscaledTime;
-            bool inGame = !Core.mainMenu && !Core.loadingGame && !Core.Paused && Player.Instance != null && Player.Instance.alive && !Player.Instance.dying;
-            if (enabled && inGame) UpdateListening(now);
+            if (listening && inGame) UpdateListening(now);
             else if (_micStarted && !inGame) { /* keep mic warm but ignore */ }
             if (ttsOn || _pendingTts != null) UpdateTts(now);
             if (now >= _nextStatusLog && !string.IsNullOrEmpty(LastError) && LastError != _lastLoggedError) {
@@ -109,10 +126,10 @@ namespace DarkwoodAICompanion {
             }
         }
         private static void UpdateListening(float now) {
-            bool ptt = ModConfig.VoicePushToTalk != null && ModConfig.VoicePushToTalk.Value;
-            KeyCode pttKey = ModConfig.ParseKey(ModConfig.VoiceKey != null ? ModConfig.VoiceKey.Value : "V", KeyCode.V);
-            bool pttDown = ptt && Input.GetKey(pttKey);
-            bool uiBlocked = ModMenu.Visible && ModMenu.NameFocused;
+            bool pttMode = ModConfig.VoicePushToTalk != null && ModConfig.VoicePushToTalk.Value;
+            KeyCode pttKey = VoiceKeyCode();
+            bool pttDown = Input.GetKey(pttKey);
+            bool uiBlocked = (ModMenu.Visible && ModMenu.NameFocused) || (ChatWindow.Visible && ChatWindow.InputFocused);
             bool ttsBusy = _ttsBusy || Speaking || _pendingTts != null;
             if (!_micStarted) {
                 if (now < _nextMicRetry) { Status = "no mic"; return; }
@@ -147,27 +164,23 @@ namespace DarkwoodAICompanion {
                     for (int i = 0; i < FrameSamples; i++) _frame[i] = i < first ? tmp[i] : 0f;
                 }
                 processed += FrameSamples;
-                ProcessFrame(now, ptt, pttDown);
+                ProcessFrame(now, pttMode, pttDown);
             }
             _micPos = (_micPos + processed) % total;
-            if (ptt && _pttWasDown && !pttDown) {
+            if (_pttWasDown && !pttDown) {
                 if (_utterance.Count >= SampleRate / 4) SendUtterance();
                 else { _utterance.Clear(); _inSpeech = false; }
             }
             _pttWasDown = pttDown;
-            if (_inSpeech) Status = "hearing…";
-            else if (ptt) Status = pttDown ? "listening (hold)" : "push-to-talk";
-            else Status = "listening";
+            Status = ListeningStatus(pttMode, pttDown, _inSpeech);
         }
-        private static void ProcessFrame(float now, bool ptt, bool pttDown) {
+        private static void ProcessFrame(float now, bool pttMode, bool pttDown) {
             double sum = 0;
             for (int i = 0; i < FrameSamples; i++) { float v = _frame[i]; sum += v * v; }
             float rms = (float)Math.Sqrt(sum / FrameSamples);
             LastRms = rms;
             float threshold = Mathf.Max(ModConfig.VoiceVadThreshold != null ? ModConfig.VoiceVadThreshold.Value : 0.02f, _noiseFloor * 3.5f);
-            bool voiced = ptt ? pttDown : rms > threshold;
-            if (!ptt && !_inSpeech) { _noiseFloor = Mathf.Lerp(_noiseFloor, Mathf.Min(rms, 0.05f), 0.03f); }
-            if (ptt) {
+            if (pttMode || pttDown) {
                 if (pttDown) {
                     if (!_inSpeech) { _inSpeech = true; _speechStartAt = now; _utterance.Clear(); }
                     _utterance.AddRange(_frame);
@@ -176,6 +189,8 @@ namespace DarkwoodAICompanion {
                 }
                 return;
             }
+            bool voiced = rms > threshold;
+            if (!_inSpeech) { _noiseFloor = Mathf.Lerp(_noiseFloor, Mathf.Min(rms, 0.05f), 0.03f); }
             if (!_inSpeech) {
                 float[] copy = new float[FrameSamples];
                 Array.Copy(_frame, copy, FrameSamples);

@@ -128,8 +128,8 @@ namespace DarkwoodAICompanion {
             HighlightKey = cfg.Bind("Hotkeys", "HighlightKey", "H", "Key that highlights the companion's position in the world (rebindable in the F10 menu).");
             GoToKey = cfg.Bind("Hotkeys", "GoToKey", "G", "Key that sends the companion to the mouse cursor position (pathfinding; it fights or scavenges there, then comes back). Rebindable in the F10 menu.");
             ReviveKey = cfg.Bind("Hotkeys", "ReviveKey", "E", "Key to revive the downed companion when standing nearby. Rebindable in the F10 menu.");
-            VoiceEnabled = cfg.Bind("Voice", "Enabled", true, "Voice chat: listen to your microphone and send recognized speech to the companion (Zhipu GLM-ASR). Toggle in the F10 menu.");
-            VoicePushToTalk = cfg.Bind("Voice", "PushToTalk", false, "If true, hold the VoiceKey to talk. If false, the mic stays open and speech is detected automatically (VAD).");
+            VoiceEnabled = cfg.Bind("Voice", "Enabled", true, "Voice chat: keep the microphone open and detect speech automatically (VAD). Holding the VoiceKey also talks. Toggle in the F10 menu.");
+            VoicePushToTalk = cfg.Bind("Voice", "PushToTalk", false, "If true, hold the VoiceKey to talk (works even when always-listening is off). If false, the mic stays open and speech is detected automatically (VAD).");
             VoiceKey = cfg.Bind("Voice", "Key", "V", "Push-to-talk key (hold while speaking).");
             VoiceLanguage = cfg.Bind("Voice", "Language", "auto", "auto / zh / en. Language hint for speech recognition and TTS voice.");
             VoiceTts = cfg.Bind("Voice", "Tts", true, "Speak the companion's replies out loud.");

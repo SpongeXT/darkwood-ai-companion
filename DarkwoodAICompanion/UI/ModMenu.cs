@@ -340,10 +340,10 @@ namespace DarkwoodAICompanion {
                 DrawCompanionCard(mgr);
                 string eqW = !string.IsNullOrEmpty(mgr.ActiveWeaponType)
                     ? (CompanionInventory.DisplayName(mgr.ActiveWeaponType) + (mgr.ActiveWeaponIsFirearm ? Loc.T(" [枪械]", " [firearm]") : Loc.T(" [近战]", " [melee]")))
-                    : "空手";
+                    : Loc.T("空手", "Unarmed");
                 string eqA = mgr.ActiveArmorValue > 0.001f
                     ? (CompanionInventory.DisplayName(mgr.ActiveArmorType) + Loc.T(" (减伤 ", " (reduction ") + Mathf.RoundToInt(mgr.ActiveArmorValue * 100f) + "%)")
-                    : "无";
+                    : Loc.T("无", "None");
                 WrappedLabel(Loc.T("装备: 武器=", "Gear: weapon=") + eqW + Loc.T("  |  护甲=", "  |  armor=") + eqA, ModTheme.Hint);
             }
             GUILayout.Space(10f);
@@ -554,7 +554,7 @@ namespace DarkwoodAICompanion {
                 WrappedLabel(Loc.T("听到  ", "Heard  ") + VoiceChat.LastHeard, ModTheme.LabelSmallDimWrap);
             }
             GUILayout.Space(8f);
-            WrappedLabel("语音聊天开着时，直接对着麦克风说话就行；开了“按住说话”就按住语音键说。识别结果会发进聊天框，和打字一样。", ModTheme.Hint);
+            WrappedLabel("打开「语音聊天」后直接对着麦克风说话（按住语音键也可以）；只开「按住说话」时按住语音键说。识别结果会发进聊天框，和打字一样。", ModTheme.Hint);
         }
         private static void DrawLanguagePage() {
             string curLang = ModConfig.ConfiguredLanguage();

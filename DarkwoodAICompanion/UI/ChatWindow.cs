@@ -226,7 +226,7 @@ namespace DarkwoodAICompanion {
             bool ptt = ModConfig.VoicePushToTalk != null && ModConfig.VoicePushToTalk.Value;
             string label;
             Color dot;
-            if (!enabled) {
+            if (!enabled && !ptt) {
                 label = "语音：关";
                 dot = ModTheme.BoneFaint;
 } else if (st == "no mic") {
