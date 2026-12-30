@@ -39,7 +39,8 @@ namespace DarkwoodAICompanion {
         private static bool _pttWasDown;
         private static bool _asrBusy;
         private static bool _ttsBusy;
-        private static int _asrSeq;
+        private static volatile int _asrSeq;
+        private static bool _lastPttMode;
         private static int _ttsSeq;
         private static string _pendingTts;
         private static readonly ConcurrentQueue<Action> _main = new ConcurrentQueue<Action>();
@@ -58,9 +59,24 @@ namespace DarkwoodAICompanion {
                 _source.volume = 1f;
 } catch (Exception e) { LastError = "audio init: " + e.Message; }
         }
-        public static void Shutdown() {
-            try { StopListening(); } catch { }
+        public static void Shutdown() { ResetSession(); }
+        internal static void ResetSession() {
+            CancelInput();
+            _nextMicRetry = 0f;
+            _pendingTts = null;
+            ++_ttsSeq;
+            _ttsBusy = false;
+            LastHeard = LastError = "";
+            LastHeardAt = 0f;
+            Status = "off";
             try { if (_source != null) _source.Stop(); } catch { }
+        }
+        private static void CancelInput() {
+            if (_micStarted) StopListening();
+            if (_asrBusy) {
+                ++_asrSeq;
+                _asrBusy = false;
+            }
         }
         public static void Speak(string text) {
             if (string.IsNullOrWhiteSpace(text)) return;
@@ -83,26 +99,24 @@ namespace DarkwoodAICompanion {
             return ModConfig.ParseKey(ModConfig.VoiceKey != null ? ModConfig.VoiceKey.Value : "V", KeyCode.V);
         }
         public static void Update() {
-            while (_main.TryDequeue(out var act)) {
-                try { act(); } catch (Exception e) { LastError = e.Message; }
-            }
             bool voiceOn = ModConfig.VoiceEnabled != null && ModConfig.VoiceEnabled.Value;
             bool pttOn = PushToTalkMode;
             bool listening = ListeningActive(voiceOn, pttOn);
             bool ttsOn = ModConfig.VoiceTts != null && ModConfig.VoiceTts.Value;
             float now = Time.unscaledTime;
             bool inGame = !Core.mainMenu && !Core.loadingGame && !Core.Paused && Player.Instance != null && Player.Instance.alive && !Player.Instance.dying;
+            // Invalidate old recognition results before draining the main-thread queue.
+            if (!listening || !inGame || pttOn != _lastPttMode) CancelInput();
+            _lastPttMode = pttOn;
+            while (_main.TryDequeue(out var act)) {
+                try { act(); } catch (Exception e) { LastError = e.Message; }
+            }
             bool typing = (ChatWindow.Visible && ChatWindow.InputFocused) || (ModMenu.Visible && ModMenu.NameFocused) || ModMenu.CapturingKey;
             if (!listening && inGame && !typing && Input.GetKeyDown(VoiceKeyCode())) {
                 ModMenu.Toast(Loc.T("语音已关闭：F10 → 语音，打开「按住说话」或「语音聊天」", "Voice is off: F10 → Voice, turn on \"Push to talk\" or \"Voice chat\""));
             }
-            if (!listening && !ttsOn && _pendingTts == null) {
-                if (_micStarted) StopListening();
-                Status = "off";
-                return;
-            }
             if (listening && inGame) UpdateListening(now);
-            else if (_micStarted && !inGame) { /* keep mic warm but ignore */ }
+            else Status = listening ? "paused" : "off";
             if (ttsOn || _pendingTts != null) UpdateTts(now);
             if (now >= _nextStatusLog && !string.IsNullOrEmpty(LastError) && LastError != _lastLoggedError) {
                 _nextStatusLog = now + 10f;
@@ -133,6 +147,19 @@ namespace DarkwoodAICompanion {
             bool pttDown = !typing && Input.GetKey(pttKey);
             bool uiBlocked = ModMenu.Visible && ModMenu.NameFocused;
             bool ttsBusy = _ttsBusy || Speaking || _pendingTts != null;
+            if (pttMode && (!pttDown || _asrBusy || ttsBusy)) {
+                if (_micStarted) {
+                    try {
+                        if (_pttWasDown && !typing && !_asrBusy && !ttsBusy) {
+                            // Drain the last complete frames before releasing the recording device.
+                            ReadMicFrames(now, true, true);
+                            if (!_asrBusy) SendUtterance();
+                        }
+                    } finally { StopListening(); }
+                }
+                Status = _asrBusy ? "recognizing…" : (ttsBusy ? "speaking…" : "push-to-talk");
+                return;
+            }
             if (!_micStarted) {
                 if (now < _nextMicRetry) { Status = "no mic"; return; }
                 _nextMicRetry = now + 5f;
@@ -148,14 +175,23 @@ namespace DarkwoodAICompanion {
                 _pttWasDown = pttDown;
                 return;
             }
+            if (!ReadMicFrames(now, pttMode, pttDown)) return;
+            if (_pttWasDown && !pttDown) {
+                if (_utterance.Count >= SampleRate / 4) SendUtterance();
+                else { _utterance.Clear(); _inSpeech = false; }
+            }
+            _pttWasDown = pttDown;
+            Status = _asrBusy ? "recognizing…" : ListeningStatus(pttMode, pttDown, _inSpeech);
+        }
+        private static bool ReadMicFrames(float now, bool pttMode, bool pttDown) {
             int pos = Microphone.GetPosition(null);
-            if (pos < 0) { Status = "no mic"; return; }
+            if (pos < 0) { Status = "no mic"; return false; }
             int total = _micClip.samples;
             int avail = pos - _micPos;
             if (avail < 0) avail += total;
             if (avail > total) avail = total;
             int processed = 0;
-            while (avail - processed >= FrameSamples) {
+            while (!_asrBusy && avail - processed >= FrameSamples) {
                 int start = (_micPos + processed) % total;
                 if (start + FrameSamples <= total) {
                     _micClip.GetData(_frame, start);
@@ -169,12 +205,7 @@ namespace DarkwoodAICompanion {
                 ProcessFrame(now, pttMode, pttDown);
             }
             _micPos = (_micPos + processed) % total;
-            if (_pttWasDown && !pttDown) {
-                if (_utterance.Count >= SampleRate / 4) SendUtterance();
-                else { _utterance.Clear(); _inSpeech = false; }
-            }
-            _pttWasDown = pttDown;
-            Status = ListeningStatus(pttMode, pttDown, _inSpeech);
+            return true;
         }
         private static void ProcessFrame(float now, bool pttMode, bool pttDown) {
             double sum = 0;
@@ -224,6 +255,7 @@ namespace DarkwoodAICompanion {
                 _micClip = Microphone.Start(null, true, 10, SampleRate);
                 if (_micClip == null) return false;
                 _micStarted = true;
+                _nextMicRetry = 0f;
                 _micPos = 0;
                 _inSpeech = false;
                 _utterance.Clear();
@@ -237,6 +269,8 @@ namespace DarkwoodAICompanion {
         private static void StopListening() {
             try { if (_micStarted) Microphone.End(null); } catch { }
             _micStarted = false;
+            _pttWasDown = false;
+            try { if (_micClip != null) UnityEngine.Object.Destroy(_micClip); } catch { }
             _micClip = null;
             _inSpeech = false;
             _utterance.Clear();
@@ -313,6 +347,7 @@ namespace DarkwoodAICompanion {
                 bool ok = false;
                 for (int attempt = 0; attempt < 3 && !ok; attempt++) {
                     if (attempt > 0) Thread.Sleep(350 * attempt);
+                    if (seq != _asrSeq) return;
                     err = null;
                     try {
                         var req = (HttpWebRequest)WebRequest.Create(url);
@@ -352,6 +387,7 @@ namespace DarkwoodAICompanion {
                 if (ok) err = null;
 } catch (Exception e) { err = e.Message; }
             _main.Enqueue(() => {
+                if (seq != _asrSeq) return;
                 _asrBusy = false;
                 if (!string.IsNullOrEmpty(err)) {
                     Failures++;
@@ -438,6 +474,7 @@ namespace DarkwoodAICompanion {
 } else if (!string.IsNullOrEmpty(sapiErr)) { err = (err != null ? err + " | " : "") + "sapi: " + sapiErr; }
             }
             _main.Enqueue(() => {
+                if (seq != _ttsSeq) return;
                 _ttsBusy = false;
                 if (!string.IsNullOrEmpty(err)) {
                     Failures++;
@@ -446,7 +483,6 @@ namespace DarkwoodAICompanion {
                     return;
                 }
                 if (audio == null || audio.Length < 44) return;
-                if (seq != _ttsSeq) return;
                 if (_pendingTts != null) return;
                 if (LastError != null && LastError.StartsWith("TTS")) LastError = "";
                 PlayWav(audio);

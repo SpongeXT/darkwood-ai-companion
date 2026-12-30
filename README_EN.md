@@ -58,7 +58,9 @@ The F10 menu has two levels: the main page is Status + Hotkeys (chat `T`, highli
 - Rename: `call yourself Old Li from now on`, `rename to Old Li` (default name Steve)
 - Memory: `remember: …` / `don't forget…` stores a pinned long-term memory
 
-Chat goes through two steps: the intent router model (JSON only, up to 4 actions) decides whether the message is a command and executes it immediately; then the speak model turns the result into one line — success confirms naturally, failure states the reason, queued actions say it's on the way. If the speak model times out or fails, a local line is used. `attack it` is refused when no enemy is near, he is badly hurt / downed, or trust is too low; when downed, stuck or unable to move he says so. Local regex shortcuts are used only when `Brain.UseRegexCommands` is on (offline use, default off).
+Standalone commands such as “retreat”, “follow me” and “stay here” run locally. Voice input still needs transcription. Questions and compound requests go to the model. If routing is unavailable, only exact commands trigger actions by default. A failed reply cannot trigger a new action. Enabling `Brain.UseRegexCommands` restores broader keyword matching, which can misinterpret conversation.
+
+For other messages the intent router model (JSON only, up to 4 actions) decides whether the message is a command and executes it immediately; then the speak model turns the result into one line — success confirms naturally, failure states the reason, queued actions say it's on the way. If the speak model times out or fails, a local line is used. `attack it` is refused when no enemy is near, he is badly hurt / downed, or trust is too low; when downed, stuck or unable to move he says so. Local regex shortcuts are used only when `Brain.UseRegexCommands` is on (offline use, default off).
 
 ## Companion bag and auto-loot
 
@@ -169,9 +171,10 @@ Chat goes through two steps: the intent router model (JSON only, up to 4 actions
 
 ## Privacy and AI disclosure
 
-- Chat text and recorded voice audio are sent to the API service you configure (default Zhipu BigModel) to generate replies / transcriptions; nothing else is sent, no telemetry is collected.
+- The configured model service receives conversation and relevant context, which can include inventory, nearby enemies, notes you have read, journal entries and companion memories. Transcription sends audio and cloud speech synthesis sends the text to read aloud. The plugin collects no telemetry.
+- Push-to-talk opens the microphone only while the key is held. Pausing, loading or disabling both input modes releases the microphone and discards late transcripts. This cannot recall requests already sent.
 - TTS uses the offline Windows SAPI voice when Zhipu TTS is unavailable.
-- The mod's code and UI were produced with an AI coding agent (Capy); in-game dialogue and intent routing are generated at runtime by an LLM; disclosed as AI-Generated Content per Nexus Mods' generative AI policy.
+- SpongeXT developed the mod with AI assistance for the code and UI. Codex contributed fixes for command recognition, memory and voice input, along with regression tests. An LLM generates dialogue and interprets commands at runtime. The mod is disclosed as AI-Generated Content under the Nexus Mods generative AI policy.
 
 ## Development
 
@@ -185,6 +188,14 @@ bash package.sh                            # package dist/DarkwoodAICompanion-1.
 Source layout: `Brain/` (LLM client, prompts `PromptCatalog` / `PromptContext` / `PromptBuilder`, `IntentCatalog`, `ResponseParser`, `MemoryStore`), `Companion/` (spawn, follow, combat, downed, persistence, bag, native interaction, highlight `CompanionHighlight`), `Perception/` (game state snapshot), `Patches/` (Harmony patches), `UI/` (F10 menu, chat box, companion menu, debug overlay, `ModTheme`), `Voice/` (ASR / TTS `VoiceChat`).
 
 Chat pipeline: `CompanionBrain` calls the intent router with `PromptBuilder.BuildRouterSystemPrompt` + `BuildPlanUserPrompt` (`ResponseParser.ParseRouterActions`, up to 4 actions), executes per `IntentCatalog` blocking / waiting rules (actions after blocking ones like drag / door queue until the callback), then calls the speak model with `BuildSpeakSystemPrompt` + `BuildSpeakUserPrompt` to turn the result (success / failure reason / not done yet) into a line, falling back to `IntentCatalog.LocalDone` or failure text. Ambient events (nightfall, rain, place change) use `BuildAmbientSystemPrompt` + `BuildAmbientUserPrompt`: a local line instantly, then the model's line if it isn't a repeat.
+
+Run the 104 offline checks in this repository with PowerShell 7 on Windows. Replace the example path with your Darkwood directory containing BepInEx 5. The script builds the plugin and tests in `tests/out/` without deploying them. Voice tests use simulated devices and require no API key.
+
+```powershell
+pwsh -File tests/Verify.ps1 -Repo . -GameDir "D:\Games\Darkwood"
+```
+
+The following results refer to a separate test suite used during initial development and omitted from this repository.
 
 Offline regression tests (dev only, not in the release archive): 712 passing, covering parsing, prompts (4 system prompts, context rendering, intent catalog, router parsing, history), keyword intents, OOC guard rails, trust stages, refusals, mood decay, bag serialization / commands, drag commands, door commands, torch / flare / molotov commands, hotkeys / voice config, highlight / marker, knowledge injection.
 

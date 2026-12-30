@@ -101,6 +101,7 @@ namespace DarkwoodAICompanion.Brain {
         }
         public void ResetForScene(bool clearRelationship) {
             _client.CancelSilent();
+            VoiceChat.ResetSession();
             _snap = null;
             _nextRead = 0f;
             _pendingEvent = null;
@@ -135,6 +136,9 @@ namespace DarkwoodAICompanion.Brain {
             Trust = trust;
             _memory.Clear();
             _recentSaid.Clear();
+            _recentDialogue.Clear();
+            _lastActionResult = "";
+            ChatWindow.ResetHistory();
             _dayLogs.Clear();
             _rememberDay = -1;
             _rememberCount = 0;
@@ -253,6 +257,7 @@ namespace DarkwoodAICompanion.Brain {
                 : Pick(new[] { "My pack's full.", "No room in my pack.", "I'm carrying too much already." }, "en:bag_full"));
         }
         private void BeginLocalCommand(string text) {
+            _pendingActions.Clear();
             _lastPlayerLang = ContainsCjk(text) ? "zh" : "en";
             if (_client.Busy) _client.CancelSilent();
             _fastIntent = null;
@@ -1054,6 +1059,16 @@ namespace DarkwoodAICompanion.Brain {
 } else { Say(Zh() ? "脑子里装不下了，先忘掉几条吧。" : "My head's full — forget a few first."); }
                 return;
             }
+            string order = MatchLocalOrder(text, true);
+            if (order != "none") {
+                BeginLocalCommand(text);
+                GetDayLog(day).PlayerMessages++;
+                bool ok = ApplyWorldIntent(order, text, out string failure);
+                _lastActionResult = order + (ok ? " -> OK" : " -> FAIL " + failure);
+                if (ok) Say(LocalLine(order, Zh()));
+                else if (!string.IsNullOrEmpty(failure)) Say(failure);
+                return;
+            }
             if (ModConfig.UseRegexCommands != null && ModConfig.UseRegexCommands.Value && TryHandleLocalCommand(text)) return;
             var log = GetDayLog(day);
             log.PlayerMessages++;
@@ -1556,7 +1571,7 @@ namespace DarkwoodAICompanion.Brain {
             };
             if (!_client.Send(req)) {
                 if (!string.IsNullOrEmpty(fallbackLine)) Say(fallbackLine);
-                else LocalFallback("player_message", true, playerMsg);
+                else SayUnknown(zh);
             }
         }
         private void OnSpeakReply(LlmResult res, GameSnapshot snap, string playerMsg, string fact, string fallbackLine, string lang, int gen, bool isRetry = false) {
@@ -1564,7 +1579,7 @@ namespace DarkwoodAICompanion.Brain {
             bool zh = lang == "zh";
             if (!res.Ok || string.IsNullOrWhiteSpace(res.Content)) {
                 if (!string.IsNullOrEmpty(fallbackLine)) Say(fallbackLine);
-                else LocalFallback("player_message", true, playerMsg);
+                else SayUnknown(zh);
                 return;
             }
             string line = CleanSpokenLine(res.Content);
@@ -2049,6 +2064,32 @@ namespace DarkwoodAICompanion.Brain {
             _lastPick[key] = i;
             return lines[i];
         }
+        // Only standalone orders can bypass the router. Keep questions and compound requests intact.
+        internal static string MatchLocalOrder(string text, bool immediateOnly) {
+            if (string.IsNullOrWhiteSpace(text)) return "none";
+            string t = text.Trim().TrimEnd('!', '！', '.', '。').TrimEnd().ToLowerInvariant();
+            switch (t) {
+                case "撤": case "快撤": case "撤退": case "后撤": case "往后退":
+                case "retreat": case "fall back": return "retreat";
+                case "跟着我": case "跟我来": case "跟上": case "过来": case "回来":
+                case "follow me": case "come here": case "come back": return "follow";
+                case "待着": case "待命": case "别动": case "原地待命": case "停下":
+                case "stay": case "stay here": case "hold position": case "stop": return "stay";
+            }
+            if (immediateOnly) return "none";
+            switch (t) {
+                case "守住": case "守着": case "守着这儿": case "守门": case "守夜":
+                case "guard": case "guard here": case "watch the door": return "guard";
+                case "打它": case "打他": case "上啊": case "砍它": case "杀它": case "攻击":
+                case "attack": case "attack it": case "kill it": return "attack";
+                case "搜物资": case "去搜物资": case "搜刮": case "搜一下":
+                case "scavenge": case "search for supplies": case "look around": return "scavenge";
+                default: return "none";
+            }
+        }
+        private void SayUnknown(bool zh) {
+            Say(Pick(zh ? UnknownZh : UnknownEn, zh ? "zh:unknown" : "en:unknown"));
+        }
         private void LocalFallback(string evt, bool isCommand, string playerMsg) {
             string fastIntent = _fastIntent;
             _fastIntent = null;
@@ -2056,9 +2097,9 @@ namespace DarkwoodAICompanion.Brain {
             bool zh = cfgLang == "zh" ? true : cfgLang == "en" ? false : (isCommand && !string.IsNullOrEmpty(playerMsg)
                 ? ContainsCjk(playerMsg)
                 : Zh());
-            string k = zh ? "zh:" : "en:";
             if (isCommand && !string.IsNullOrEmpty(playerMsg)) {
-                string intent = KeywordIntent(playerMsg);
+                string intent = ModConfig.UseRegexCommands != null && ModConfig.UseRegexCommands.Value
+                    ? KeywordIntent(playerMsg) : MatchLocalOrder(playerMsg, false);
                 if (intent != "none") {
                     if (intent == fastIntent) {
                         Say(LocalLine(intent, zh));
@@ -2067,7 +2108,7 @@ namespace DarkwoodAICompanion.Brain {
                     if (ApplyIntent(intent)) Say(LocalLine(intent, zh));
                     return;
                 }
-                Say(Pick(zh ? UnknownZh : UnknownEn, k + "unknown"));
+                SayUnknown(zh);
                 return;
             }
             string line = LocalAmbientLine(evt, zh, _snap);

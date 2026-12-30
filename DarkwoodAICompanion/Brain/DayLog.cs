@@ -17,7 +17,6 @@ namespace DarkwoodAICompanion.Brain {
         public readonly List<string> Remembered = new List<string>();
     }
     internal static class DayConsolidator {
-        private static readonly string[] ReviveWords = { "救", "拉", "背", "抱", "缓过来", "revive", "saved", "pulled", "back up" };
         public static List<MemoryEntry> Build(DayLog log, int yesterdayDay, int todayDay, bool zh) {
             var result = new List<MemoryEntry>();
             if (log == null) log = new DayLog { Day = yesterdayDay };
@@ -27,7 +26,7 @@ namespace DarkwoodAICompanion.Brain {
             if (log.Revives > 0) {
                 string text = log.RevivedByPlayer > 0
                     ? (zh ? "他把我拉了起来。" : "They got me back on my feet.")
-                    : (zh ? "天亮时我缓过来了。" : "I came round at dawn.");
+                    : (zh ? "我自己缓过来了。" : "I came round on my own.");
                 facts.Add(New(MemoryTypes.Event, text, y, 0.85f, t + 7));
             }
             if (log.Downs > 0) {
@@ -70,21 +69,12 @@ namespace DarkwoodAICompanion.Brain {
             return result;
         }
         private static string BuildInsight(DayLog log, bool zh) {
-            bool saved = log.RevivedByPlayer > 0 || log.Revives > 0 || RememberedContains(log, ReviveWords);
-            if (saved) return zh ? "他今天把我从地上拉起来，我看他靠得住。" : "They pulled me off the ground today; I think they've got my back.";
+            if (log.RevivedByPlayer > 0) return zh ? "他今天把我从地上拉起来，我看他靠得住。" : "They pulled me off the ground today; I think they've got my back.";
             if (log.Cold > 0) return zh ? "他今天说话带刺，我看他心里也憋着事。" : "They were sharp with me today; I think something's eating at them.";
             if (log.PlayerHurts > 0) return zh ? "他今天挨了打，我看他嘴硬，其实也怕。" : "They took a beating today; I think they act tough but they're scared.";
             if (log.Kills > 0) return zh ? "他今天跟着我打了一场，我看他还没怂。" : "They stood with me in a fight today; I think they're not craven.";
             if (log.PlayerMessages > 0) return zh ? "他今天跟我说了不少话，我看他还没被林子逼疯。" : "They talked to me a fair bit today; I think the woods haven't broken them yet.";
             return zh ? "他今天没出什么事，我看他还在撑着。" : "Nothing much happened to them today; I think they're still holding on.";
-        }
-        private static bool RememberedContains(DayLog log, string[] words) {
-            if (log.Remembered == null) return false;
-            for (int i = 0; i < log.Remembered.Count; i++) {
-                string text = log.Remembered[i] ?? "";
-                for (int j = 0; j < words.Length; j++) { if (text.IndexOf(words[j], System.StringComparison.OrdinalIgnoreCase) >= 0) return true; }
-            }
-            return false;
         }
         private static MemoryEntry New(string type, string text, int day, float importance, int? expiresDay) {
             return new MemoryEntry { Type = type, Text = text, Day = day, Importance = importance, ExpiresDay = expiresDay, Pinned = false };

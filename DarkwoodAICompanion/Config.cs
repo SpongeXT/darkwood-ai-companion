@@ -87,7 +87,7 @@ namespace DarkwoodAICompanion {
             UseSystemProxy = cfg.Bind("Api", "UseSystemProxy", false, "Send API requests through the Windows system proxy (VPN). Off = direct connection, bypasses 127.0.0.1 proxy.");
             Reasoning = cfg.Bind("Api", "Reasoning", "auto", "Thinking / reasoning effort: auto / off / low / medium / high. Applied to gpt-oss (reasoning_effort), qwen3 (none/default) and GLM thinking models (thinking disabled).");
             BrainEnabled = cfg.Bind("Brain", "Enabled", true, "Enable LLM calls. When off, the companion uses local fallback lines and keyword commands.");
-            UseRegexCommands = cfg.Bind("Brain", "UseRegexCommands", false, "Use local regex command matching before LLM (recommended only for offline mode). Off by default so the LLM two-step router handles all chat messages.");
+            UseRegexCommands = cfg.Bind("Brain", "UseRegexCommands", false, "Enable broader local keyword matching for offline play. Exact retreat, follow and stay orders always run locally. Leave off to avoid acting on ambiguous phrases.");
             CompanionPrefab = cfg.Bind("Companion", "Prefab", "NPC/Doctor_follower", "Character prefab under Resources/Prefabs/Characters/ (NPC/Doctor_follower, NPC/Wolfman_att, Villager, ...).");
             CompanionName = cfg.Bind("Companion", "Name", "Steve", "Companion display name.");
             FollowDistance = cfg.Bind("Companion", "FollowDistance", 140f, "Distance at which the companion starts following.");

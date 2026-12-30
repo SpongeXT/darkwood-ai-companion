@@ -27,6 +27,16 @@ namespace DarkwoodAICompanion {
         private static Rect _fieldRect;
         private static readonly List<Message> _messages = new List<Message>();
         public static bool MouseOver => ModTheme.MouseOver(_window, Visible);
+        internal static void ResetHistory() {
+            _messages.Clear();
+            _input = _subtitle = "";
+            _subtitleUntil = 0f;
+            _focusRequested = false;
+            _releaseFocus = Visible || InputFocused;
+            Visible = InputFocused = false;
+            _stickBottom = true;
+            _scroll = default;
+        }
         public static void ShowSubtitle(string text) {
             _subtitle = text;
             _subtitleUntil = Time.unscaledTime + 6f;

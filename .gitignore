@@ -9,3 +9,4 @@ screenshot-*.png
 *.user
 *.suo
 .vs/
+tests/out/
